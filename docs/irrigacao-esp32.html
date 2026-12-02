@@ -1,0 +1,792 @@
+<title>Irrigação Automática ESP32</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: folha de desenho técnico — carimbo no topo, figuras numeradas, tabelas de ligação abaixo de cada figura */
+:root{
+  --paper:#f3f6f7; --sheet:#fbfcfc; --grid:#e3e9ec; --ink:#15212b; --muted:#5a6a77; --line:#c6d1d8;
+  --accent:#2357a5;
+  --w3v3:#d0312d; --wgnd:#1e2328; --wbat:#e07a00; --wadc:#7c3aed; --wled:#0f8b8d; --wgate:#2563eb; --wsw:#c026d3;
+  --board:#e6ecef; --pcb:#1d2b38; --pcb-ink:#e8eef2; --bb:#ffffff; --hole:#9aa7b1; --channel:#e9eef1; --res:#dcc49a;
+  --diode:#2a2f35; --diode-ink:#f1f1f1; --metal:#b9c2c8;
+  --warn-bg:#fff4e0; --warn-ink:#7a4300; --stop-bg:#fde9e8; --stop-ink:#8a1c17;
+  --f-display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0f151a; --sheet:#141c22; --grid:#1b252d; --ink:#e4eaee; --muted:#93a3af; --line:#2d3a44;
+  --accent:#7fa8e8;
+  --w3v3:#ff6a5c; --wgnd:#c9d2d9; --wbat:#ffa53a; --wadc:#a78bfa; --wled:#2dd4bf; --wgate:#60a5fa; --wsw:#e879f9;
+  --board:#1b252d; --pcb:#0b1219; --pcb-ink:#cfd8de; --bb:#1a2229; --hole:#4a5965; --channel:#141b21; --res:#8c7a55;
+  --diode:#0b0e11; --diode-ink:#e6e6e6; --metal:#6b767e;
+  --warn-bg:#2d2110; --warn-ink:#ffc98a; --stop-bg:#2e1514; --stop-ink:#ffb3ad;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0f151a; --sheet:#141c22; --grid:#1b252d; --ink:#e4eaee; --muted:#93a3af; --line:#2d3a44;
+  --accent:#7fa8e8;
+  --w3v3:#ff6a5c; --wgnd:#c9d2d9; --wbat:#ffa53a; --wadc:#a78bfa; --wled:#2dd4bf; --wgate:#60a5fa; --wsw:#e879f9;
+  --board:#1b252d; --pcb:#0b1219; --pcb-ink:#cfd8de; --bb:#1a2229; --hole:#4a5965; --channel:#141b21; --res:#8c7a55;
+  --diode:#0b0e11; --diode-ink:#e6e6e6; --metal:#6b767e;
+  --warn-bg:#2d2110; --warn-ink:#ffc98a; --stop-bg:#2e1514; --stop-ink:#ffb3ad;
+  color-scheme:dark}
+
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;}
+.wrap{max-width:1200px;margin:0 auto;padding-block:28px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--f-display);font-weight:600;letter-spacing:.01em;text-wrap:balance;margin:0;line-height:1.1}
+h1{font-size:clamp(30px,4.6vw,46px)}
+h2{font-size:26px;display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+h2 .fig{font-family:var(--f-mono);font-size:12px;font-weight:600;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+h3{font-size:19px}
+p{margin:0;max-width:78ch}
+.mono,code{font-family:var(--f-mono);font-size:.92em}
+.sheet{background:var(--sheet);border:1px solid var(--line);padding:22px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.lead{color:var(--muted);max-width:84ch}
+
+.titleblock{display:grid;grid-template-columns:2fr 1fr;border:1.5px solid var(--ink);background:var(--sheet)}
+.titleblock .main{padding:20px 22px;display:flex;flex-direction:column;gap:10px;border-right:1.5px solid var(--ink);min-width:0}
+.titleblock .eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+.titleblock dl{margin:0;display:grid;grid-template-columns:1fr 1fr}
+.titleblock dl div{padding:8px 12px;border-bottom:1px solid var(--line);border-left:1px solid var(--line);min-width:0}
+.titleblock dt{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.titleblock dd{margin:0;font-weight:500;font-size:14px}
+@media (max-width:720px){.titleblock{grid-template-columns:1fr}.titleblock .main{border-right:0;border-bottom:1.5px solid var(--ink)}}
+
+figure{margin:0;display:flex;flex-direction:column;gap:12px}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.scroll svg{display:block;width:100%;height:auto}
+.schem-svg{min-width:980px}
+.esp-svg{min-width:680px;max-width:900px}
+.bb-svg{min-width:700px}
+.flow-svg{min-width:860px}
+figcaption{color:var(--muted);font-size:14px;max-width:92ch}
+
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.legend i{display:inline-block;width:26px;height:0;border-top:3px solid}
+.legend i.dash{border-top-style:dashed}
+
+svg text{font-family:var(--f-body)}
+.t{fill:var(--ink);font-size:12px}
+.tm{fill:var(--muted);font-size:10.5px}
+.tb{fill:var(--ink);font-size:13px;font-weight:600}
+.tmono{font-family:var(--f-mono)!important;font-size:11px;fill:var(--muted)}
+.tmono.on{fill:var(--ink);font-weight:600}
+.box{fill:var(--sheet);stroke:var(--ink);stroke-width:1.5}
+.boardfill{fill:var(--board);stroke:var(--ink);stroke-width:1.5}
+.pcb{fill:var(--pcb);stroke:var(--ink);stroke-width:1.5}
+.pcbt{fill:var(--pcb-ink);font-family:var(--f-mono)!important;font-size:9.5px}
+.pcbt.on{font-weight:700}
+.pcbline{fill:none;stroke:var(--pcb-ink);stroke-width:1;opacity:.6}
+.pin{fill:var(--sheet);stroke:var(--muted);stroke-width:1}
+.pin.on{fill:var(--ink);stroke:var(--ink)}
+.hdr{fill:var(--metal);stroke:var(--pcb-ink);stroke-width:.8}
+.hdr.on{fill:#f2c94c;stroke:var(--pcb-ink)}
+.w{fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.w3v3{stroke:var(--w3v3)} .wgnd{stroke:var(--wgnd)} .wbat{stroke:var(--wbat)} .wadc{stroke:var(--wadc)}
+.wled{stroke:var(--wled)} .wgate{stroke:var(--wgate)} .wsw{stroke:var(--wsw)} .wink{stroke:var(--ink)}
+.d3v3{fill:var(--w3v3)} .dgnd{fill:var(--wgnd)} .dbat{fill:var(--wbat)} .dadc{fill:var(--wadc)}
+.dled{fill:var(--wled)} .dgate{fill:var(--wgate)} .dsw{fill:var(--wsw)}
+.res{fill:var(--res);stroke:var(--ink);stroke-width:1}
+.diodeb{fill:var(--diode);stroke:var(--ink);stroke-width:1}
+.diodes{fill:var(--diode-ink)}
+.tdiode{fill:var(--diode-ink);font-size:8px;font-family:var(--f-mono)!important}
+.metal{fill:var(--metal);stroke:var(--ink);stroke-width:1}
+.bb{fill:var(--bb);stroke:var(--line);stroke-width:1.5}
+.hole{fill:var(--hole)}
+.channel{fill:var(--channel)}
+.mk-t{fill:var(--sheet);font-size:9px;font-weight:700;font-family:var(--f-mono)!important}
+.node{fill:var(--sheet);stroke:var(--ink);stroke-width:1.4}
+.node.hl{stroke:var(--accent);stroke-width:2}
+.arrow{fill:none;stroke:var(--ink);stroke-width:1.6}
+.arrow.dash{stroke-dasharray:6 4;stroke:var(--accent)}
+.ah{fill:var(--ink)} .ah2{fill:var(--accent)}
+.led-g{fill:#22a34a} .led-r{fill:#e23b3b} .led-y{fill:#e8b10a} .led-b{fill:#2f6fe4}
+.ledstroke{stroke:var(--ink);stroke-width:1}
+
+.tablewrap{overflow-x:auto;border:1px solid var(--line)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500;background:var(--paper)}
+tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600}
+.sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.pos{color:var(--w3v3);font-weight:600} .neg{font-weight:600}
+.num{font-family:var(--f-mono);font-size:11px;min-width:24px;height:20px;padding:0 6px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--sheet);font-weight:700}
+
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.note{padding:14px 16px;border-left:4px solid;display:flex;flex-direction:column;gap:6px;min-width:0}
+.note.warn{background:var(--warn-bg);border-color:var(--wbat);color:var(--warn-ink)}
+.note.stop{background:var(--stop-bg);border-color:var(--w3v3);color:var(--stop-ink)}
+.note.info{background:var(--paper);border-color:var(--accent);color:var(--ink)}
+.note strong{font-family:var(--f-display);font-size:18px;font-weight:600;letter-spacing:.01em}
+.note p{font-size:14px}
+ol.steps{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px;max-width:84ch}
+pre{margin:0;background:var(--paper);border:1px solid var(--line);padding:14px 16px;overflow-x:auto;font-family:var(--f-mono);font-size:13px;line-height:1.5;color:var(--ink)}
+.kicker{font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+</style>
+
+<div class="wrap">
+
+<header class="titleblock">
+  <div class="main">
+    <span class="eyebrow">Desenho técnico · Revisão B · Montado com as peças das fotos</span>
+    <h1>Irrigação Automática ESP32</h1>
+    <p class="lead">Sensor capacitivo HW-390 no ADC do ESP32, bomba submersível chaveada por um MOSFET 55N06 avulso com diodo 1N4007 de proteção, três LEDs de estado e o LED azul da própria placa para indicar Wi-Fi e API de clima.</p>
+  </div>
+  <dl>
+    <div><dt>Folha</dt><dd>01 / 01</dd></div>
+    <div><dt>Revisão</dt><dd>B</dd></div>
+    <div><dt>Data</dt><dd>02/12/2026</dd></div>
+    <div><dt>Escala</dt><dd>Sem escala</dd></div>
+    <div><dt>Lógica</dt><dd>3,3 V (pino 3V3)</dd></div>
+    <div><dt>Potência</dt><dd>5 V (pino VIN, USB-C)</dd></div>
+    <div><dt>Placa</dt><dd>ESP32 30 pinos, USB-C</dd></div>
+    <div><dt>Protoboard</dt><dd>400 pontos</dd></div>
+  </dl>
+</header>
+
+<section class="sheet">
+  <h2><span class="fig">Tab. 1</span>Peças usadas (as das fotos)</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Qtd.</th><th>Peça</th><th>Função no circuito</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>ESP32 DevKit 30 pinos, USB-C</td><td>Controlador. Fica fora da protoboard, ligado por jumpers macho-fêmea</td></tr>
+      <tr><td>1</td><td>Protoboard 400 pontos</td><td>Trilho superior = 3,3 V · trilho inferior = 5 V</td></tr>
+      <tr><td>1</td><td>Sensor capacitivo HW-390 (Capacitive Soil Moisture Sensor V2.0.0)</td><td>Mede a umidade do solo. Cabo: amarelo = AOUT, vermelho = VCC, preto = GND</td></tr>
+      <tr><td>1</td><td>MOSFET 55N06, encapsulamento TO-220 (Q1)</td><td>Chave eletrônica da bomba, no lado negativo</td></tr>
+      <tr><td>1</td><td>Diodo 1N4007, corpo preto com faixa cinza (D1)</td><td>Absorve o pico de tensão do motor ao desligar</td></tr>
+      <tr><td>3</td><td>LEDs 5 mm (verde, vermelho, amarelo, ou as cores que tiver)</td><td>Solo úmido · solo seco · bomba ligada</td></tr>
+      <tr><td>4</td><td>Resistores 220 Ω (R1 a R4)</td><td>Limitam a corrente dos LEDs (R1–R3) e do gate (R4)</td></tr>
+      <tr><td>1</td><td>Resistor 10 kΩ (R5)</td><td>Mantém o MOSFET desligado enquanto o ESP32 inicia</td></tr>
+      <tr><td>1</td><td>Bomba submersível 3 V</td><td>Irrigação, alimentada pelo 5 V com PWM limitando a média a cerca de 3 V</td></tr>
+      <tr><td>9 + 6</td><td>Jumpers macho-fêmea e macho-macho</td><td>9 macho-fêmea (fios 1 a 9) e 6 macho-macho (sensor e jumpers sobre a placa)</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lead">O módulo MOSFET e o suporte de pilhas da revisão A saíram. O 55N06 avulso faz o papel do módulo, e a bomba passa a ser alimentada pelo pino VIN, que entrega o 5 V do cabo USB-C. O LED azul que já vem soldado na placa (GPIO2) substitui o quarto LED.</p>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Tab. 2</span>Pinagem usada no ESP32</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Pino</th><th>Tipo</th><th>Função</th><th>Fio / destino</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">D34</td><td>Entrada analógica (ADC1)</td><td>Leitura da umidade</td><td><span class="num" style="background:var(--wadc)">9</span> fio amarelo (AOUT) do sensor</td></tr>
+      <tr><td class="mono">D23</td><td>Saída PWM</td><td>Liga a bomba pelo gate do MOSFET</td><td><span class="num" style="background:var(--wgate)">8</span> furo <code>h27</code> → R4 → gate</td></tr>
+      <tr><td class="mono">D25</td><td>Saída digital</td><td>LED1 verde: solo úmido</td><td><span class="num" style="background:var(--wled)">5</span> furo <code>e29</code></td></tr>
+      <tr><td class="mono">D26</td><td>Saída digital</td><td>LED2 vermelho: solo seco</td><td><span class="num" style="background:var(--wled)">6</span> furo <code>e21</code></td></tr>
+      <tr><td class="mono">D27</td><td>Saída digital</td><td>LED3 amarelo: bomba ligada</td><td><span class="num" style="background:var(--wled)">7</span> furo <code>e13</code></td></tr>
+      <tr><td class="mono">D2</td><td>Saída digital</td><td>LED azul da placa: Wi-Fi e API OK</td><td>Sem fio (LED já soldado na placa)</td></tr>
+      <tr><td class="mono">3V3</td><td><span class="pos">Positivo 3,3 V</span></td><td>Sensor e LEDs</td><td><span class="num" style="background:var(--w3v3)">1</span> trilho + superior</td></tr>
+      <tr><td class="mono">GND</td><td><span class="neg">Negativo</span></td><td>Pino ao lado do 3V3</td><td><span class="num" style="background:var(--wgnd)">2</span> trilho − superior</td></tr>
+      <tr><td class="mono">VIN</td><td><span class="pos" style="color:var(--wbat)">Positivo 5 V</span></td><td>Bomba (5 V do USB-C)</td><td><span class="num" style="background:var(--wbat)">3</span> trilho + inferior</td></tr>
+      <tr><td class="mono">GND</td><td><span class="neg">Negativo</span></td><td>Pino ao lado do VIN</td><td><span class="num" style="background:var(--wgnd)">4</span> trilho − inferior</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p class="lead">Os dois pinos GND da placa são o mesmo ponto elétrico. Ligando um em cada trilho −, os dois negativos da protoboard ficam unidos sem precisar de ponte.</p>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Fig. 1</span>Esquema elétrico</h2>
+  <figure>
+    <div class="scroll">
+    <svg class="schem-svg" viewBox="0 0 1180 700" role="img" aria-label="Esquema elétrico: sensor no D34; três LEDs com 220 ohms nos pinos D25, D26 e D27; o D23 aciona o gate do MOSFET 55N06 por um resistor de 220 ohms, com 10 quilo-ohms entre gate e fonte; a bomba vai do 5 V do VIN ao dreno, com o diodo 1N4007 em paralelo; fonte do MOSFET no GND comum.">
+      <!-- barramento 3V3 -->
+      <line x1="230" y1="40" x2="680" y2="40" class="w w3v3" stroke-width="3"/>
+      <text x="240" y="30" class="tb" style="fill:var(--w3v3)">+3,3 V · trilho + superior</text>
+      <!-- barramento GND -->
+      <line x1="280" y1="660" x2="1040" y2="660" class="w wgnd" stroke-width="3"/>
+      <text x="288" y="684" class="tb">GND comum · trilhos − superior e inferior</text>
+      <line x1="760" y1="660" x2="760" y2="672" class="w wgnd"/>
+      <line x1="748" y1="672" x2="772" y2="672" class="w wgnd"/>
+      <line x1="752" y1="677" x2="768" y2="677" class="w wgnd"/>
+      <line x1="756" y1="682" x2="764" y2="682" class="w wgnd"/>
+
+      <!-- SENSOR -->
+      <text x="130" y="60" class="tb" text-anchor="middle">Sensor HW-390 (v2.0)</text>
+      <rect x="60" y="70" width="140" height="120" rx="4" class="box"/>
+      <polygon points="80,190 130,190 130,244 105,266 80,244" class="box"/>
+      <text x="105" y="286" class="tm" text-anchor="middle">haste no solo</text>
+      <rect x="196" y="101" width="8" height="8" class="pin on"/>
+      <rect x="196" y="131" width="8" height="8" class="pin on"/>
+      <rect x="196" y="161" width="8" height="8" class="pin on"/>
+      <text x="190" y="109" class="tmono on" text-anchor="end">VCC · vermelho</text>
+      <text x="190" y="139" class="tmono on" text-anchor="end">AOUT · amarelo</text>
+      <text x="190" y="169" class="tmono on" text-anchor="end">GND · preto</text>
+      <polyline points="204,105 230,105 230,40" class="w w3v3"/>
+      <circle cx="230" cy="40" r="4" class="d3v3"/>
+      <polyline points="204,135 300,135 300,220 494,220" class="w wadc"/>
+      <text x="310" y="212" class="tm">AOUT · sinal analógico 0–3 V</text>
+      <polyline points="204,165 280,165 280,660" class="w wgnd"/>
+      <circle cx="280" cy="660" r="4" class="dgnd"/>
+
+      <!-- ESP32 -->
+      <text x="570" y="84" class="tb" text-anchor="middle">ESP32 DevKit (30 pinos)</text>
+      <rect x="500" y="96" width="140" height="498" rx="6" class="boardfill"/>
+      <text x="570" y="345" class="tm" text-anchor="middle" transform="rotate(-90 570 345)" style="font-size:12px;letter-spacing:.12em">ESP32-WROOM-32</text>
+      <rect x="550" y="594" width="40" height="18" rx="2" class="box"/>
+      <text x="570" y="607" class="tm" text-anchor="middle" style="font-size:9px">USB-C</text>
+      <g>
+        <rect x="494" y="126" width="12" height="8" class="pin"/><text x="512" y="134" class="tmono">EN</text>
+        <rect x="494" y="156" width="12" height="8" class="pin"/><text x="512" y="164" class="tmono">VP</text>
+        <rect x="494" y="186" width="12" height="8" class="pin"/><text x="512" y="194" class="tmono">VN</text>
+        <rect x="494" y="216" width="12" height="8" class="pin on"/><text x="512" y="224" class="tmono on">D34</text>
+        <rect x="494" y="246" width="12" height="8" class="pin"/><text x="512" y="254" class="tmono">D35</text>
+        <rect x="494" y="276" width="12" height="8" class="pin"/><text x="512" y="284" class="tmono">D32</text>
+        <rect x="494" y="306" width="12" height="8" class="pin"/><text x="512" y="314" class="tmono">D33</text>
+        <rect x="494" y="336" width="12" height="8" class="pin on"/><text x="512" y="344" class="tmono on">D25</text>
+        <rect x="494" y="366" width="12" height="8" class="pin on"/><text x="512" y="374" class="tmono on">D26</text>
+        <rect x="494" y="396" width="12" height="8" class="pin on"/><text x="512" y="404" class="tmono on">D27</text>
+        <rect x="494" y="426" width="12" height="8" class="pin"/><text x="512" y="434" class="tmono">D14</text>
+        <rect x="494" y="456" width="12" height="8" class="pin"/><text x="512" y="464" class="tmono">D12</text>
+        <rect x="494" y="486" width="12" height="8" class="pin"/><text x="512" y="494" class="tmono">D13</text>
+        <rect x="494" y="516" width="12" height="8" class="pin on"/><text x="512" y="524" class="tmono on">GND</text>
+        <rect x="494" y="546" width="12" height="8" class="pin on"/><text x="512" y="554" class="tmono on">VIN</text>
+      </g>
+      <g>
+        <rect x="634" y="126" width="12" height="8" class="pin on"/><text x="628" y="134" class="tmono on" text-anchor="end">D23</text>
+        <rect x="634" y="156" width="12" height="8" class="pin"/><text x="628" y="164" class="tmono" text-anchor="end">D22</text>
+        <rect x="634" y="186" width="12" height="8" class="pin"/><text x="628" y="194" class="tmono" text-anchor="end">TX0</text>
+        <rect x="634" y="216" width="12" height="8" class="pin"/><text x="628" y="224" class="tmono" text-anchor="end">RX0</text>
+        <rect x="634" y="246" width="12" height="8" class="pin"/><text x="628" y="254" class="tmono" text-anchor="end">D21</text>
+        <rect x="634" y="276" width="12" height="8" class="pin"/><text x="628" y="284" class="tmono" text-anchor="end">D19</text>
+        <rect x="634" y="306" width="12" height="8" class="pin"/><text x="628" y="314" class="tmono" text-anchor="end">D18</text>
+        <rect x="634" y="336" width="12" height="8" class="pin"/><text x="628" y="344" class="tmono" text-anchor="end">D5</text>
+        <rect x="634" y="366" width="12" height="8" class="pin"/><text x="628" y="374" class="tmono" text-anchor="end">TX2</text>
+        <rect x="634" y="396" width="12" height="8" class="pin"/><text x="628" y="404" class="tmono" text-anchor="end">RX2</text>
+        <rect x="634" y="426" width="12" height="8" class="pin"/><text x="628" y="434" class="tmono" text-anchor="end">D4</text>
+        <rect x="634" y="456" width="12" height="8" class="pin on"/><text x="628" y="464" class="tmono on" text-anchor="end">D2</text>
+        <rect x="634" y="486" width="12" height="8" class="pin"/><text x="628" y="494" class="tmono" text-anchor="end">D15</text>
+        <rect x="634" y="516" width="12" height="8" class="pin"/><text x="628" y="524" class="tmono" text-anchor="end">GND</text>
+        <rect x="634" y="546" width="12" height="8" class="pin on"/><text x="628" y="554" class="tmono on" text-anchor="end">3V3</text>
+      </g>
+      <circle cx="604" cy="460" r="5" class="led-b ledstroke"/>
+      <text x="692" y="464" class="tm">LED azul da placa (Wi-Fi/API)</text>
+
+      <!-- LEDs -->
+      <g>
+        <line x1="494" y1="340" x2="452" y2="340" class="w wled"/>
+        <rect x="412" y="334" width="40" height="12" class="res"/>
+        <text x="432" y="328" class="tm" text-anchor="middle">R1 220 Ω</text>
+        <line x1="412" y1="340" x2="372" y2="340" class="w wled"/>
+        <polygon points="372,332 372,348 356,340" class="led-g ledstroke"/>
+        <line x1="356" y1="332" x2="356" y2="348" class="w wink" stroke-width="2"/>
+        <line x1="356" y1="340" x2="280" y2="340" class="w wgnd"/>
+        <circle cx="280" cy="340" r="4" class="dgnd"/>
+        <text x="318" y="334" class="tm" text-anchor="middle">LED1 verde</text>
+
+        <line x1="494" y1="370" x2="452" y2="370" class="w wled"/>
+        <rect x="412" y="364" width="40" height="12" class="res"/>
+        <text x="432" y="358" class="tm" text-anchor="middle">R2 220 Ω</text>
+        <line x1="412" y1="370" x2="372" y2="370" class="w wled"/>
+        <polygon points="372,362 372,378 356,370" class="led-r ledstroke"/>
+        <line x1="356" y1="362" x2="356" y2="378" class="w wink" stroke-width="2"/>
+        <line x1="356" y1="370" x2="280" y2="370" class="w wgnd"/>
+        <circle cx="280" cy="370" r="4" class="dgnd"/>
+        <text x="318" y="364" class="tm" text-anchor="middle">LED2 vermelho</text>
+
+        <line x1="494" y1="400" x2="452" y2="400" class="w wled"/>
+        <rect x="412" y="394" width="40" height="12" class="res"/>
+        <text x="432" y="388" class="tm" text-anchor="middle">R3 220 Ω</text>
+        <line x1="412" y1="400" x2="372" y2="400" class="w wled"/>
+        <polygon points="372,392 372,408 356,400" class="led-y ledstroke"/>
+        <line x1="356" y1="392" x2="356" y2="408" class="w wink" stroke-width="2"/>
+        <line x1="356" y1="400" x2="280" y2="400" class="w wgnd"/>
+        <circle cx="280" cy="400" r="4" class="dgnd"/>
+        <text x="318" y="394" class="tm" text-anchor="middle">LED3 amarelo</text>
+        <text x="372" y="432" class="tm" text-anchor="middle">anodo (+) → catodo (−)</text>
+      </g>
+
+      <!-- GND do ESP32 -->
+      <polyline points="494,520 470,520 470,660" class="w wgnd"/>
+      <circle cx="470" cy="660" r="4" class="dgnd"/>
+      <!-- 3V3 -->
+      <polyline points="646,550 680,550 680,40" class="w w3v3"/>
+      <circle cx="680" cy="40" r="4" class="d3v3"/>
+
+      <!-- VIN 5 V -->
+      <polyline points="494,550 484,550 484,630 1130,630 1130,130 1040,130 1040,176" class="w wbat"/>
+      <text x="700" y="650" class="tb" style="fill:var(--wbat);font-size:12px">+5 V · VIN (vem do USB-C) · trilho + inferior</text>
+      <text x="1150" y="380" class="tm" text-anchor="middle" transform="rotate(90 1150 380)" style="fill:var(--wbat)">+5 V para a bomba</text>
+
+      <!-- D23 → R4 → gate -->
+      <path d="M646,130 H674 A6,6 0 0 1 686,130 H860 V330 H880" class="w wgate"/>
+      <text x="770" y="122" class="tm" text-anchor="middle">sinal PWM</text>
+      <rect x="880" y="324" width="40" height="12" class="res"/>
+      <text x="900" y="316" class="tm" text-anchor="middle">R4 220 Ω</text>
+      <line x1="920" y1="330" x2="1012" y2="330" class="w wgate"/>
+      <circle cx="960" cy="330" r="3.5" class="dgate"/>
+      <!-- R5 gate-fonte -->
+      <line x1="960" y1="330" x2="960" y2="350" class="w wgate"/>
+      <rect x="955" y="350" width="10" height="30" class="res"/>
+      <polyline points="960,380 960,400 1040,400" class="w wgnd"/>
+      <text x="948" y="370" class="tm" text-anchor="end">R5 10 kΩ</text>
+      <circle cx="1040" cy="400" r="3.5" class="dgnd"/>
+
+      <!-- Q1 55N06 -->
+      <line x1="1012" y1="312" x2="1012" y2="348" class="w wink" stroke-width="2"/>
+      <line x1="1020" y1="307" x2="1020" y2="319" class="w wink" stroke-width="2.4"/>
+      <line x1="1020" y1="324" x2="1020" y2="336" class="w wink" stroke-width="2.4"/>
+      <line x1="1020" y1="341" x2="1020" y2="353" class="w wink" stroke-width="2.4"/>
+      <polyline points="1020,313 1040,313 1040,260" class="w wsw"/>
+      <line x1="1040" y1="330" x2="1022" y2="330" class="w wink" stroke-width="1.6"/>
+      <polygon points="1022,330 1031,325 1031,335" style="fill:var(--ink)"/>
+      <polyline points="1020,347 1040,347" class="w wgnd"/>
+      <line x1="1040" y1="330" x2="1040" y2="347" class="w wgnd"/>
+      <path d="M1040,347 V624 A6,6 0 0 0 1040,636 V660" class="w wgnd"/>
+      <circle cx="1040" cy="660" r="4" class="dgnd"/>
+      <text x="1050" y="318" class="tb" style="font-size:12px">Q1</text>
+      <text x="1050" y="334" class="tm">55N06</text>
+      <text x="1048" y="294" class="tmono">D</text>
+      <text x="1048" y="370" class="tmono">S</text>
+      <text x="1004" y="322" class="tmono" text-anchor="end">G</text>
+
+      <!-- Bomba -->
+      <line x1="1040" y1="224" x2="1040" y2="260" class="w wsw"/>
+      <circle cx="1040" cy="260" r="3.5" class="dsw"/>
+      <circle cx="1040" cy="200" r="24" class="box"/>
+      <text x="1040" y="205" class="tb" text-anchor="middle">M</text>
+      <text x="1050" y="172" class="tm">+</text>
+      <text x="1050" y="236" class="tm">−</text>
+      <text x="1008" y="196" class="tb" text-anchor="end">Bomba</text>
+      <text x="1008" y="212" class="tm" text-anchor="end">3 V · PWM ≈ 60%</text>
+      <!-- D1 -->
+      <line x1="1100" y1="130" x2="1100" y2="176" class="w wbat"/>
+      <line x1="1090" y1="177" x2="1110" y2="177" class="w wink" stroke-width="2.4"/>
+      <polygon points="1091,199 1109,199 1100,178" class="diodeb"/>
+      <polyline points="1100,199 1100,260 1040,260" class="w wsw"/>
+      <circle cx="1100" cy="130" r="3.5" class="dbat"/>
+      <text x="1114" y="186" class="t" style="font-weight:600">D1</text>
+      <text x="1114" y="200" class="tm">1N4007</text>
+    </svg>
+    </div>
+    <div class="legend">
+      <span><i style="border-color:var(--w3v3)"></i>+3,3 V (lógica)</span>
+      <span><i style="border-color:var(--wbat)"></i>+5 V (VIN, bomba)</span>
+      <span><i style="border-color:var(--wgnd)"></i>GND</span>
+      <span><i style="border-color:var(--wsw)"></i>Dreno: negativo da bomba, chaveado</span>
+      <span><i style="border-color:var(--wadc)"></i>Sinal analógico</span>
+      <span><i style="border-color:var(--wled)"></i>Sinal dos LEDs</span>
+      <span><i style="border-color:var(--wgate)"></i>Sinal do gate</span>
+    </div>
+    <figcaption>O D23 não alimenta a bomba: ele só carrega o gate do 55N06. Com o gate em nível alto, o MOSFET liga o negativo da bomba (dreno) ao GND (fonte) e a corrente vem do 5 V do VIN. O R5 mantém o gate em 0 V durante o boot, e o D1 devolve à bomba o pico de tensão que o motor gera ao desligar. Os arcos marcam cruzamentos sem ligação.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Fig. 2</span>Fios saindo do ESP32</h2>
+  <figure>
+    <div class="scroll">
+    <svg class="esp-svg" viewBox="0 0 760 252" role="img" aria-label="ESP32 visto de cima com o USB-C à esquerda, como na foto. Fileira de cima: VIN fio 3, GND fio 4, D27 fio 7, D26 fio 6, D25 fio 5, D34 fio 9. Fileira de baixo: 3V3 fio 1, GND fio 2, D23 fio 8.">
+      <rect x="70" y="54" width="640" height="156" rx="8" class="pcb"/>
+      <circle cx="86" cy="70" r="6" class="box"/><circle cx="694" cy="70" r="6" class="box"/>
+      <circle cx="86" cy="194" r="6" class="box"/><circle cx="694" cy="194" r="6" class="box"/>
+      <rect x="40" y="112" width="44" height="40" rx="6" class="metal"/>
+      <text x="62" y="136" class="t" text-anchor="middle" style="font-size:9px;font-weight:600">USB-C</text>
+      <rect x="100" y="104" width="16" height="12" rx="2" class="metal"/><text x="122" y="114" class="pcbt">EN</text>
+      <rect x="100" y="150" width="16" height="12" rx="2" class="metal"/><text x="122" y="160" class="pcbt">BOOT</text>
+      <rect x="190" y="112" width="40" height="30" rx="2" class="pcbline"/><text x="210" y="131" class="pcbt" text-anchor="middle" style="font-size:8px">AMS1117</text>
+      <rect x="300" y="128" width="12" height="7" rx="1" class="led-b"/>
+      <text x="318" y="135" class="pcbt">LED azul · GPIO2</text>
+      <rect x="470" y="100" width="180" height="66" rx="3" class="pcbline"/>
+      <text x="545" y="138" class="pcbt" text-anchor="middle" style="font-size:13px;font-weight:700">ESP-32</text>
+      <path d="M655,108 h36 v10 h-30 v10 h30 v10 h-30 v10 h30 v10 h-36" class="pcbline"/>
+
+      <!-- fileira de cima: VIN … EN -->
+      <g>
+        <rect x="125" y="65" width="10" height="10" class="hdr on"/><text x="130" y="92" class="pcbt on" text-anchor="middle">VIN</text>
+        <rect x="161" y="65" width="10" height="10" class="hdr on"/><text x="166" y="92" class="pcbt on" text-anchor="middle">GND</text>
+        <rect x="197" y="65" width="10" height="10" class="hdr"/><text x="202" y="92" class="pcbt" text-anchor="middle">D13</text>
+        <rect x="233" y="65" width="10" height="10" class="hdr"/><text x="238" y="92" class="pcbt" text-anchor="middle">D12</text>
+        <rect x="269" y="65" width="10" height="10" class="hdr"/><text x="274" y="92" class="pcbt" text-anchor="middle">D14</text>
+        <rect x="305" y="65" width="10" height="10" class="hdr on"/><text x="310" y="92" class="pcbt on" text-anchor="middle">D27</text>
+        <rect x="341" y="65" width="10" height="10" class="hdr on"/><text x="346" y="92" class="pcbt on" text-anchor="middle">D26</text>
+        <rect x="377" y="65" width="10" height="10" class="hdr on"/><text x="382" y="92" class="pcbt on" text-anchor="middle">D25</text>
+        <rect x="413" y="65" width="10" height="10" class="hdr"/><text x="418" y="92" class="pcbt" text-anchor="middle">D33</text>
+        <rect x="449" y="65" width="10" height="10" class="hdr"/><text x="454" y="92" class="pcbt" text-anchor="middle">D32</text>
+        <rect x="485" y="65" width="10" height="10" class="hdr"/><text x="490" y="92" class="pcbt" text-anchor="middle">D35</text>
+        <rect x="521" y="65" width="10" height="10" class="hdr on"/><text x="526" y="92" class="pcbt on" text-anchor="middle">D34</text>
+        <rect x="557" y="65" width="10" height="10" class="hdr"/><text x="562" y="92" class="pcbt" text-anchor="middle">VN</text>
+        <rect x="593" y="65" width="10" height="10" class="hdr"/><text x="598" y="92" class="pcbt" text-anchor="middle">VP</text>
+        <rect x="629" y="65" width="10" height="10" class="hdr"/><text x="634" y="92" class="pcbt" text-anchor="middle">EN</text>
+      </g>
+      <!-- fileira de baixo: 3V3 … D23 -->
+      <g>
+        <rect x="125" y="189" width="10" height="10" class="hdr on"/><text x="130" y="182" class="pcbt on" text-anchor="middle">3V3</text>
+        <rect x="161" y="189" width="10" height="10" class="hdr on"/><text x="166" y="182" class="pcbt on" text-anchor="middle">GND</text>
+        <rect x="197" y="189" width="10" height="10" class="hdr"/><text x="202" y="182" class="pcbt" text-anchor="middle">D15</text>
+        <rect x="233" y="189" width="10" height="10" class="hdr"/><text x="238" y="182" class="pcbt" text-anchor="middle">D2</text>
+        <rect x="269" y="189" width="10" height="10" class="hdr"/><text x="274" y="182" class="pcbt" text-anchor="middle">D4</text>
+        <rect x="305" y="189" width="10" height="10" class="hdr"/><text x="310" y="182" class="pcbt" text-anchor="middle">RX2</text>
+        <rect x="341" y="189" width="10" height="10" class="hdr"/><text x="346" y="182" class="pcbt" text-anchor="middle">TX2</text>
+        <rect x="377" y="189" width="10" height="10" class="hdr"/><text x="382" y="182" class="pcbt" text-anchor="middle">D5</text>
+        <rect x="413" y="189" width="10" height="10" class="hdr"/><text x="418" y="182" class="pcbt" text-anchor="middle">D18</text>
+        <rect x="449" y="189" width="10" height="10" class="hdr"/><text x="454" y="182" class="pcbt" text-anchor="middle">D19</text>
+        <rect x="485" y="189" width="10" height="10" class="hdr"/><text x="490" y="182" class="pcbt" text-anchor="middle">D21</text>
+        <rect x="521" y="189" width="10" height="10" class="hdr"/><text x="526" y="182" class="pcbt" text-anchor="middle">RX0</text>
+        <rect x="557" y="189" width="10" height="10" class="hdr"/><text x="562" y="182" class="pcbt" text-anchor="middle">TX0</text>
+        <rect x="593" y="189" width="10" height="10" class="hdr"/><text x="598" y="182" class="pcbt" text-anchor="middle">D22</text>
+        <rect x="629" y="189" width="10" height="10" class="hdr on"/><text x="634" y="182" class="pcbt on" text-anchor="middle">D23</text>
+      </g>
+      <!-- números dos fios -->
+      <g>
+        <line x1="130" y1="64" x2="130" y2="44" class="w wbat"/><circle cx="130" cy="34" r="10" class="dbat"/><text x="130" y="37.5" class="mk-t" text-anchor="middle">3</text>
+        <line x1="166" y1="64" x2="166" y2="44" class="w wgnd"/><circle cx="166" cy="34" r="10" class="dgnd"/><text x="166" y="37.5" class="mk-t" text-anchor="middle">4</text>
+        <line x1="310" y1="64" x2="310" y2="44" class="w wled"/><circle cx="310" cy="34" r="10" class="dled"/><text x="310" y="37.5" class="mk-t" text-anchor="middle">7</text>
+        <line x1="346" y1="64" x2="346" y2="44" class="w wled"/><circle cx="346" cy="34" r="10" class="dled"/><text x="346" y="37.5" class="mk-t" text-anchor="middle">6</text>
+        <line x1="382" y1="64" x2="382" y2="44" class="w wled"/><circle cx="382" cy="34" r="10" class="dled"/><text x="382" y="37.5" class="mk-t" text-anchor="middle">5</text>
+        <line x1="526" y1="64" x2="526" y2="44" class="w wadc"/><circle cx="526" cy="34" r="10" class="dadc"/><text x="526" y="37.5" class="mk-t" text-anchor="middle">9</text>
+        <line x1="130" y1="200" x2="130" y2="220" class="w w3v3"/><circle cx="130" cy="230" r="10" class="d3v3"/><text x="130" y="233.5" class="mk-t" text-anchor="middle">1</text>
+        <line x1="166" y1="200" x2="166" y2="220" class="w wgnd"/><circle cx="166" cy="230" r="10" class="dgnd"/><text x="166" y="233.5" class="mk-t" text-anchor="middle">2</text>
+        <line x1="634" y1="200" x2="634" y2="220" class="w wgate"/><circle cx="634" cy="230" r="10" class="dgate"/><text x="634" y="233.5" class="mk-t" text-anchor="middle">8</text>
+      </g>
+      <text x="560" y="40" class="tm">← AOUT do sensor</text>
+    </svg>
+    </div>
+    <figcaption>Placa vista de cima, na mesma posição da foto (USB-C à esquerda). Pinos em amarelo recebem fio; o número em cada um é o do fio na Tab. 3. Use jumpers macho-fêmea: a ponta fêmea encaixa no pino do ESP32 e a ponta macho vai na protoboard.</figcaption>
+  </figure>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Fig. 3</span>Montagem na protoboard de 400 pontos</h2>
+  <figure>
+    <div class="scroll">
+    <svg class="bb-svg" viewBox="0 0 740 410" role="img" aria-label="Protoboard na posição da foto, coluna 30 à esquerda e coluna 1 à direita. Metade de cima: três LEDs com resistores nas colunas 29 a 8. Metade de baixo: resistor do gate, MOSFET 55N06 nas colunas 23, 22 e 21, resistor de 10 quilo-ohms, diodo e fios da bomba.">
+      <defs>
+        <pattern id="bbHoles" x="49" y="85" width="22" height="22" patternUnits="userSpaceOnUse">
+          <rect x="8" y="8" width="6" height="6" rx="1" class="hole"/>
+        </pattern>
+      </defs>
+      <rect x="26" y="6" width="704" height="400" rx="8" class="bb"/>
+      <rect x="26" y="197" width="704" height="18" class="channel"/>
+      <!-- linhas coloridas dos trilhos, como impresso na placa -->
+      <line x1="49" y1="17" x2="687" y2="17" class="w w3v3" stroke-width="1.5"/>
+      <line x1="49" y1="66" x2="687" y2="66" style="stroke:var(--wgate)" class="w" stroke-width="1.5"/>
+      <line x1="49" y1="347" x2="687" y2="347" class="w w3v3" stroke-width="1.5"/>
+      <line x1="49" y1="396" x2="687" y2="396" style="stroke:var(--wgate)" class="w" stroke-width="1.5"/>
+      <g fill="url(#bbHoles)">
+        <rect x="49" y="19" width="110" height="22"/><rect x="181" y="19" width="110" height="22"/><rect x="313" y="19" width="110" height="22"/><rect x="445" y="19" width="110" height="22"/><rect x="577" y="19" width="110" height="22"/>
+        <rect x="49" y="41" width="110" height="22"/><rect x="181" y="41" width="110" height="22"/><rect x="313" y="41" width="110" height="22"/><rect x="445" y="41" width="110" height="22"/><rect x="577" y="41" width="110" height="22"/>
+        <rect x="49" y="349" width="110" height="22"/><rect x="181" y="349" width="110" height="22"/><rect x="313" y="349" width="110" height="22"/><rect x="445" y="349" width="110" height="22"/><rect x="577" y="349" width="110" height="22"/>
+        <rect x="49" y="371" width="110" height="22"/><rect x="181" y="371" width="110" height="22"/><rect x="313" y="371" width="110" height="22"/><rect x="445" y="371" width="110" height="22"/><rect x="577" y="371" width="110" height="22"/>
+        <rect x="49" y="85" width="660" height="110"/>
+        <rect x="49" y="217" width="660" height="110"/>
+      </g>
+      <g class="tb" text-anchor="middle">
+        <text x="36" y="34" class="tb" style="fill:var(--w3v3)">+</text><text x="720" y="34" class="tb" text-anchor="middle" style="fill:var(--w3v3)">+</text>
+        <text x="36" y="56" class="tb" style="fill:var(--wgate)">−</text><text x="720" y="56" class="tb" text-anchor="middle" style="fill:var(--wgate)">−</text>
+        <text x="36" y="364" class="tb" style="fill:var(--w3v3)">+</text><text x="720" y="364" class="tb" text-anchor="middle" style="fill:var(--w3v3)">+</text>
+        <text x="36" y="386" class="tb" style="fill:var(--wgate)">−</text><text x="720" y="386" class="tb" text-anchor="middle" style="fill:var(--wgate)">−</text>
+      </g>
+      <g text-anchor="middle">
+        <text x="38" y="100" class="tmono" style="font-size:9px">a</text><text x="38" y="122" class="tmono" style="font-size:9px">b</text><text x="38" y="144" class="tmono" style="font-size:9px">c</text><text x="38" y="166" class="tmono" style="font-size:9px">d</text><text x="38" y="188" class="tmono" style="font-size:9px">e</text>
+        <text x="38" y="232" class="tmono" style="font-size:9px">f</text><text x="38" y="254" class="tmono" style="font-size:9px">g</text><text x="38" y="276" class="tmono" style="font-size:9px">h</text><text x="38" y="298" class="tmono" style="font-size:9px">i</text><text x="38" y="320" class="tmono" style="font-size:9px">j</text>
+        <text x="718" y="100" class="tmono" style="font-size:9px">a</text><text x="718" y="122" class="tmono" style="font-size:9px">b</text><text x="718" y="144" class="tmono" style="font-size:9px">c</text><text x="718" y="166" class="tmono" style="font-size:9px">d</text><text x="718" y="188" class="tmono" style="font-size:9px">e</text>
+        <text x="718" y="232" class="tmono" style="font-size:9px">f</text><text x="718" y="254" class="tmono" style="font-size:9px">g</text><text x="718" y="276" class="tmono" style="font-size:9px">h</text><text x="718" y="298" class="tmono" style="font-size:9px">i</text><text x="718" y="320" class="tmono" style="font-size:9px">j</text>
+      </g>
+      <g text-anchor="middle" style="font-size:8px">
+        <text x="60" y="81" class="tmono" style="font-size:8px">30</text><text x="82" y="81" class="tmono" style="font-size:8px">29</text><text x="104" y="81" class="tmono" style="font-size:8px">28</text><text x="126" y="81" class="tmono" style="font-size:8px">27</text><text x="148" y="81" class="tmono" style="font-size:8px">26</text><text x="170" y="81" class="tmono" style="font-size:8px">25</text><text x="192" y="81" class="tmono" style="font-size:8px">24</text><text x="214" y="81" class="tmono" style="font-size:8px">23</text><text x="236" y="81" class="tmono" style="font-size:8px">22</text><text x="258" y="81" class="tmono" style="font-size:8px">21</text>
+        <text x="280" y="81" class="tmono" style="font-size:8px">20</text><text x="302" y="81" class="tmono" style="font-size:8px">19</text><text x="324" y="81" class="tmono" style="font-size:8px">18</text><text x="346" y="81" class="tmono" style="font-size:8px">17</text><text x="368" y="81" class="tmono" style="font-size:8px">16</text><text x="390" y="81" class="tmono" style="font-size:8px">15</text><text x="412" y="81" class="tmono" style="font-size:8px">14</text><text x="434" y="81" class="tmono" style="font-size:8px">13</text><text x="456" y="81" class="tmono" style="font-size:8px">12</text><text x="478" y="81" class="tmono" style="font-size:8px">11</text>
+        <text x="500" y="81" class="tmono" style="font-size:8px">10</text><text x="522" y="81" class="tmono" style="font-size:8px">9</text><text x="544" y="81" class="tmono" style="font-size:8px">8</text><text x="566" y="81" class="tmono" style="font-size:8px">7</text><text x="588" y="81" class="tmono" style="font-size:8px">6</text><text x="610" y="81" class="tmono" style="font-size:8px">5</text><text x="632" y="81" class="tmono" style="font-size:8px">4</text><text x="654" y="81" class="tmono" style="font-size:8px">3</text><text x="676" y="81" class="tmono" style="font-size:8px">2</text><text x="698" y="81" class="tmono" style="font-size:8px">1</text>
+      </g>
+      <text x="500" y="210" class="tm" text-anchor="middle" style="font-size:9px;letter-spacing:.1em">CANAL CENTRAL · AS METADES NÃO SE LIGAM</text>
+
+      <!-- jumpers catodo → trilho − superior -->
+      <line x1="192" y1="96" x2="192" y2="52" class="w wgnd" stroke-width="3"/>
+      <line x1="368" y1="96" x2="368" y2="52" class="w wgnd" stroke-width="3"/>
+      <line x1="544" y1="96" x2="544" y2="52" class="w wgnd" stroke-width="3"/>
+
+      <!-- R1–R3 (linha d) -->
+      <line x1="82" y1="162" x2="170" y2="162" class="wink w" stroke-width="1.5"/><rect x="101" y="156" width="50" height="12" rx="3" class="res"/><text x="126" y="165.5" class="t" text-anchor="middle" style="font-size:8.5px">R1 220Ω</text>
+      <line x1="258" y1="162" x2="346" y2="162" class="wink w" stroke-width="1.5"/><rect x="277" y="156" width="50" height="12" rx="3" class="res"/><text x="302" y="165.5" class="t" text-anchor="middle" style="font-size:8.5px">R2 220Ω</text>
+      <line x1="434" y1="162" x2="522" y2="162" class="wink w" stroke-width="1.5"/><rect x="453" y="156" width="50" height="12" rx="3" class="res"/><text x="478" y="165.5" class="t" text-anchor="middle" style="font-size:8.5px">R3 220Ω</text>
+
+      <!-- LEDs (linha c): anodo na coluna do resistor, catodo à direita -->
+      <line x1="176" y1="130" x2="170" y2="140" class="wink w" stroke-width="1.5"/><line x1="186" y1="130" x2="192" y2="140" class="wink w" stroke-width="1.5"/><circle cx="181" cy="123" r="9" class="led-g ledstroke"/>
+      <line x1="352" y1="130" x2="346" y2="140" class="wink w" stroke-width="1.5"/><line x1="362" y1="130" x2="368" y2="140" class="wink w" stroke-width="1.5"/><circle cx="357" cy="123" r="9" class="led-r ledstroke"/>
+      <line x1="528" y1="130" x2="522" y2="140" class="wink w" stroke-width="1.5"/><line x1="538" y1="130" x2="544" y2="140" class="wink w" stroke-width="1.5"/><circle cx="533" cy="123" r="9" class="led-y ledstroke"/>
+      <text x="165" y="112" class="tm" text-anchor="middle" style="font-size:9px">+</text>
+      <text x="341" y="112" class="tm" text-anchor="middle" style="font-size:9px">+</text>
+      <text x="517" y="112" class="tm" text-anchor="middle" style="font-size:9px">+</text>
+
+      <!-- R4 gate (linha g) -->
+      <line x1="126" y1="250" x2="214" y2="250" class="wink w" stroke-width="1.5"/><rect x="145" y="244" width="50" height="12" rx="3" class="res"/><text x="170" y="253.5" class="t" text-anchor="middle" style="font-size:8.5px">R4 220Ω</text>
+
+      <!-- Q1 55N06 em pé, escrita para a fileira j, aleta para o canal -->
+      <rect x="203" y="193" width="66" height="7" rx="1" class="metal"/>
+      <rect x="203" y="200" width="66" height="22" rx="2" class="diodeb"/>
+      <text x="236" y="210" class="tdiode" text-anchor="middle" style="font-size:8.5px">55N06</text>
+      <text x="214" y="219.5" class="tdiode" text-anchor="middle" style="font-size:7.5px">G</text>
+      <text x="236" y="219.5" class="tdiode" text-anchor="middle" style="font-size:7.5px">D</text>
+      <text x="258" y="219.5" class="tdiode" text-anchor="middle" style="font-size:7.5px">S</text>
+      <line x1="214" y1="222" x2="214" y2="228" class="wink w" stroke-width="2"/>
+      <line x1="236" y1="222" x2="236" y2="228" class="wink w" stroke-width="2"/>
+      <line x1="258" y1="222" x2="258" y2="228" class="wink w" stroke-width="2"/>
+      <text x="276" y="214" class="tm" style="font-size:9px">Q1</text>
+
+      <!-- R5 10k entre gate e fonte (em pé) -->
+      <line x1="214" y1="272" x2="258" y2="272" class="wink w" stroke-width="1.5"/>
+      <rect x="223" y="266" width="26" height="12" rx="3" class="res"/>
+      <text x="236" y="275" class="t" text-anchor="middle" style="font-size:7.5px">10k</text>
+
+      <!-- D1: anodo j22, catodo (faixa) no trilho + inferior -->
+      <line x1="236" y1="316" x2="236" y2="360" class="wink w" stroke-width="1.5"/>
+      <rect x="230" y="324" width="12" height="28" rx="2" class="diodeb"/>
+      <rect x="230" y="344" width="12" height="4" class="diodes"/>
+      <text x="224" y="342" class="t" text-anchor="end" style="font-size:9px">D1</text>
+
+      <!-- jumper fonte → trilho − inferior -->
+      <path d="M258,316 C258,345 280,352 280,382" class="w wgnd" stroke-width="3"/>
+      <circle cx="280" cy="382" r="3.5" class="dgnd"/>
+
+      <!-- marcadores -->
+      <g>
+        <circle cx="60" cy="30" r="8.5" class="d3v3"/><text x="60" y="33" class="mk-t" text-anchor="middle">1</text>
+        <circle cx="60" cy="52" r="8.5" class="dgnd"/><text x="60" y="55" class="mk-t" text-anchor="middle">2</text>
+        <circle cx="60" cy="360" r="8.5" class="dbat"/><text x="60" y="363" class="mk-t" text-anchor="middle">3</text>
+        <circle cx="60" cy="382" r="8.5" class="dgnd"/><text x="60" y="385" class="mk-t" text-anchor="middle">4</text>
+        <circle cx="82" cy="184" r="8.5" class="dled"/><text x="82" y="187" class="mk-t" text-anchor="middle">5</text>
+        <circle cx="258" cy="184" r="8.5" class="dled"/><text x="258" y="187" class="mk-t" text-anchor="middle">6</text>
+        <circle cx="434" cy="184" r="8.5" class="dled"/><text x="434" y="187" class="mk-t" text-anchor="middle">7</text>
+        <circle cx="126" cy="272" r="8.5" class="dgate"/><text x="126" y="275" class="mk-t" text-anchor="middle">8</text>
+        <circle cx="654" cy="30" r="8.5" class="d3v3"/><text x="654" y="33" class="mk-t" text-anchor="middle">10</text>
+        <circle cx="654" cy="52" r="8.5" class="dgnd"/><text x="654" y="55" class="mk-t" text-anchor="middle">11</text>
+        <circle cx="346" cy="360" r="8.5" class="dbat"/><text x="346" y="363" class="mk-t" text-anchor="middle">12</text>
+        <circle cx="236" cy="250" r="8.5" class="dsw"/><text x="236" y="253" class="mk-t" text-anchor="middle">13</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Protoboard na mesma posição da foto: coluna 30 à esquerda, coluna 1 à direita, trilho com <b>+ por fora</b> em cima e trilho com <b>+ por dentro</b> embaixo. Os cinco furos de uma coluna (a–e ou f–j) são um único ponto elétrico. O 55N06 fica em pé, com a escrita virada para você (lado da fileira j) e a aleta metálica para o canal: assim as pernas ficam G, D, S da esquerda para a direita. O "+" sobre cada LED marca a perna longa.</figcaption>
+  </figure>
+
+  <h3>Tab. 3 · Fios numerados</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Fio</th><th>De</th><th>Para</th><th>Jumper</th></tr></thead>
+    <tbody>
+      <tr><td><span class="num" style="background:var(--w3v3)">1</span></td><td>ESP32 <code>3V3</code></td><td>Trilho + superior, col. 30</td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wgnd)">2</span></td><td>ESP32 <code>GND</code> (ao lado do 3V3)</td><td>Trilho − superior, col. 30</td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wbat)">3</span></td><td>ESP32 <code>VIN</code></td><td>Trilho + inferior, col. 30</td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wgnd)">4</span></td><td>ESP32 <code>GND</code> (ao lado do VIN)</td><td>Trilho − inferior, col. 30</td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wled)">5</span></td><td>ESP32 <code>D25</code></td><td><code>e29</code></td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wled)">6</span></td><td>ESP32 <code>D26</code></td><td><code>e21</code></td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wled)">7</span></td><td>ESP32 <code>D27</code></td><td><code>e13</code></td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wgate)">8</span></td><td>ESP32 <code>D23</code></td><td><code>h27</code></td><td>Macho-fêmea</td></tr>
+      <tr><td><span class="num" style="background:var(--wadc)">9</span></td><td>Sensor, fio amarelo (AOUT)</td><td>ESP32 <code>D34</code>, direto</td><td>Macho-fêmea (macho no conector do sensor)</td></tr>
+      <tr><td><span class="num" style="background:var(--w3v3)">10</span></td><td>Sensor, fio vermelho (VCC)</td><td>Trilho + superior, col. 3</td><td>Macho-macho</td></tr>
+      <tr><td><span class="num" style="background:var(--wgnd)">11</span></td><td>Sensor, fio preto (GND)</td><td>Trilho − superior, col. 3</td><td>Macho-macho</td></tr>
+      <tr><td><span class="num" style="background:var(--wbat)">12</span></td><td>Bomba, fio vermelho (+)</td><td>Trilho + inferior, col. 17</td><td>Fio da bomba direto ou macho-macho</td></tr>
+      <tr><td><span class="num" style="background:var(--wsw)">13</span></td><td>Bomba, fio preto (−)</td><td><code>g22</code> (coluna do dreno)</td><td>Fio da bomba direto ou macho-macho</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>Tab. 4 · Peças encaixadas na protoboard</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Peça</th><th>Furos</th><th>Observação</th></tr></thead>
+    <tbody>
+      <tr><td>R1 220 Ω</td><td><code>d29</code> ↔ <code>d25</code></td><td>Liga o D25 (fio 5) ao LED1</td></tr>
+      <tr><td><span class="sw" style="background:#22a34a"></span>LED1 verde</td><td>Anodo <code>c25</code> · catodo <code>c24</code></td><td>Jumper <code>a24</code> → trilho − superior</td></tr>
+      <tr><td>R2 220 Ω</td><td><code>d21</code> ↔ <code>d17</code></td><td>Liga o D26 (fio 6) ao LED2</td></tr>
+      <tr><td><span class="sw" style="background:#e23b3b"></span>LED2 vermelho</td><td>Anodo <code>c17</code> · catodo <code>c16</code></td><td>Jumper <code>a16</code> → trilho − superior</td></tr>
+      <tr><td>R3 220 Ω</td><td><code>d13</code> ↔ <code>d9</code></td><td>Liga o D27 (fio 7) ao LED3</td></tr>
+      <tr><td><span class="sw" style="background:#e8b10a"></span>LED3 amarelo</td><td>Anodo <code>c9</code> · catodo <code>c8</code></td><td>Jumper <code>a8</code> → trilho − superior</td></tr>
+      <tr><td>R4 220 Ω (gate)</td><td><code>g27</code> ↔ <code>g23</code></td><td>Liga o D23 (fio 8) ao gate</td></tr>
+      <tr><td>Q1 55N06</td><td>G <code>f23</code> · D <code>f22</code> · S <code>f21</code></td><td>Escrita para o lado da fileira j, aleta para o canal</td></tr>
+      <tr><td>R5 10 kΩ</td><td><code>h23</code> ↔ <code>h21</code></td><td>Entre gate e fonte. Monte em pé, dobrando uma perna</td></tr>
+      <tr><td>D1 1N4007</td><td>Anodo <code>j22</code> · catodo no trilho + inferior, col. 22</td><td>A faixa cinza fica do lado do trilho +</td></tr>
+      <tr><td>Jumper da fonte</td><td><code>j21</code> → trilho − inferior, col. 20</td><td>Passa por cima do trilho +, sem encostar nele</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Tab. 5</span>Positivo, negativo e sinal de cada componente</h2>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Componente</th><th>Positivo (+)</th><th>Negativo (−)</th><th>Sinal / controle</th></tr></thead>
+    <tbody>
+      <tr><td>ESP32</td><td><code>3V3</code> → fio 1 (3,3 V) · <code>VIN</code> → fio 3 (5 V)</td><td>Os dois <code>GND</code> → fios 2 e 4</td><td>Entrada <code>D34</code> · saídas <code>D23</code> (PWM), <code>D25</code>, <code>D26</code>, <code>D27</code>, <code>D2</code></td></tr>
+      <tr><td>Sensor HW-390</td><td>VCC, fio vermelho → fio 10</td><td>GND, fio preto → fio 11</td><td>AOUT, fio amarelo → <code>D34</code> (fio 9)</td></tr>
+      <tr><td>LED1 verde</td><td>Perna longa em <code>c25</code></td><td>Perna curta em <code>c24</code> → <code>a24</code> → trilho −</td><td><code>D25</code> → <code>e29</code> → R1</td></tr>
+      <tr><td>LED2 vermelho</td><td>Perna longa em <code>c17</code></td><td>Perna curta em <code>c16</code> → <code>a16</code> → trilho −</td><td><code>D26</code> → <code>e21</code> → R2</td></tr>
+      <tr><td>LED3 amarelo</td><td>Perna longa em <code>c9</code></td><td>Perna curta em <code>c8</code> → <code>a8</code> → trilho −</td><td><code>D27</code> → <code>e13</code> → R3</td></tr>
+      <tr><td>MOSFET 55N06</td><td>Dreno (D, perna do meio, <code>f22</code>): recebe o − da bomba</td><td>Fonte (S, perna direita, <code>f21</code>) → trilho − inferior</td><td>Gate (G, perna esquerda, <code>f23</code>) ← R4 ← <code>D23</code></td></tr>
+      <tr><td>Bomba</td><td>Fio vermelho → trilho + inferior (5 V)</td><td>Fio preto → <code>g22</code> (dreno)</td><td>Velocidade pelo PWM do <code>D23</code></td></tr>
+      <tr><td>Diodo 1N4007</td><td>Catodo (faixa) → trilho + inferior</td><td>Anodo → <code>j22</code> (dreno)</td><td>—</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Notas</span>Antes de energizar</h2>
+  <div class="cols">
+    <div class="note stop"><strong>Nunca alimente a bomba pelo 3V3</strong><p>A bomba fica no trilho + inferior (5 V do VIN). O trilho + superior (3,3 V) e o + inferior nunca se ligam. Se trocar, o regulador da placa esquenta e o ESP32 reinicia.</p></div>
+    <div class="note stop"><strong>Nunca rode a bomba a seco</strong><p>Bomba submersível sem água superaquece em segundos. Todo teste é com ela dentro do reservatório.</p></div>
+    <div class="note warn"><strong>O 55N06 no limite dos 3,3 V</strong><p>Ele não é um MOSFET de nível lógico: costuma começar a conduzir entre 2 e 4 V no gate. Com 3,3 V a maioria aciona uma bomba pequena, mas não é garantido. Teste com PWM em 100% e meça a tensão entre os fios da bomba: acima de 4 V está bom. Se der bem menos, troque por um IRLZ44N, que tem a mesma pinagem G-D-S.</p></div>
+    <div class="note warn"><strong>Bomba de 3 V no 5 V</strong><p>O PWM em cerca de 60% entrega uns 3 V médios. Comece em 50% e suba até a vazão ficar boa. Use carregador USB de 5 V e 1 A ou mais. Se o ESP32 reiniciar ao ligar a bomba, aumente a potência aos poucos (partida suave) no código.</p></div>
+    <div class="note info"><strong>Como achar cada resistor</strong><p>220 Ω: vermelho, vermelho, marrom (4 faixas) ou vermelho, vermelho, preto, preto (5 faixas). 10 kΩ: marrom, preto, laranja (4 faixas) ou marrom, preto, preto, vermelho (5 faixas). Na dúvida, meça com o multímetro. Sem 10 kΩ, qualquer valor entre 4,7 kΩ e 100 kΩ serve para o R5.</p></div>
+    <div class="note info"><strong>Polaridade das peças</strong><p>LED: perna longa é o + (anodo). Diodo: a faixa cinza é o catodo e vai para o +5 V. MOSFET com a escrita de frente para você: G à esquerda, D no meio, S à direita. Sensor: só a parte abaixo da linha branca vai para a terra.</p></div>
+  </div>
+  <ol class="steps">
+    <li>Monte tudo com o USB-C desconectado.</li>
+    <li>Com o multímetro em continuidade, confirme que os trilhos + superior e + inferior não estão ligados entre si.</li>
+    <li>Ligue o USB-C sem a bomba conectada, grave o firmware e confira no Monitor Serial os LEDs e a leitura do sensor.</li>
+    <li>Calibre o sensor: anote o valor com a haste no ar (seco) e num copo d'água até a linha branca (molhado).</li>
+    <li>Conecte a bomba (fios 12 e 13), coloque-a na água e teste o acionamento pelo D23.</li>
+  </ol>
+</section>
+
+<section class="sheet">
+  <h2><span class="fig">Fig. 4</span>Fluxo de dados até o dashboard com IA</h2>
+  <figure>
+    <div class="scroll">
+    <svg class="flow-svg" viewBox="0 0 1050 330" role="img" aria-label="O sensor envia tensão ao ESP32; o ESP32 consulta a API de clima a cada 30 minutos, aciona a bomba por PWM no D23 e envia leituras ao servidor a cada 60 segundos; o servidor alimenta o dashboard com IA, que devolve ajustes de limiar ao ESP32.">
+      <defs>
+        <marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah"/></marker>
+        <marker id="fb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="ah2"/></marker>
+      </defs>
+      <rect x="20" y="122" width="130" height="56" rx="6" class="node"/>
+      <text x="85" y="145" class="tb" text-anchor="middle" style="font-size:12px">Sensor HW-390</text>
+      <text x="85" y="163" class="tm" text-anchor="middle">AOUT · 0–3 V</text>
+      <line x1="150" y1="150" x2="228" y2="150" class="arrow" marker-end="url(#fa)"/>
+      <text x="188" y="142" class="tm" text-anchor="middle">D34</text>
+
+      <rect x="230" y="90" width="230" height="120" rx="6" class="node hl"/>
+      <text x="345" y="116" class="tb" text-anchor="middle" style="font-size:15px">ESP32</text>
+      <text x="345" y="138" class="tm" text-anchor="middle" style="font-size:11px">lê o solo a cada 10 s</text>
+      <text x="345" y="156" class="tm" text-anchor="middle" style="font-size:11px">consulta a previsão do tempo</text>
+      <text x="345" y="174" class="tm" text-anchor="middle" style="font-size:11px">decide e liga a bomba</text>
+      <text x="345" y="192" class="tm" text-anchor="middle" style="font-size:11px">acende os LEDs de estado</text>
+
+      <rect x="240" y="258" width="130" height="50" rx="6" class="node"/>
+      <text x="305" y="280" class="tb" text-anchor="middle" style="font-size:12px">Bomba</text>
+      <text x="305" y="297" class="tm" text-anchor="middle">via MOSFET 55N06</text>
+      <line x1="305" y1="210" x2="305" y2="256" class="arrow" marker-end="url(#fa)"/>
+      <text x="313" y="238" class="tm">D23 · PWM</text>
+
+      <rect x="590" y="90" width="180" height="70" rx="6" class="node"/>
+      <text x="680" y="116" class="tb" text-anchor="middle" style="font-size:12px">API de clima</text>
+      <text x="680" y="134" class="tm" text-anchor="middle">Open-Meteo</text>
+      <text x="680" y="150" class="tm" text-anchor="middle">gratuita, sem chave</text>
+      <line x1="460" y1="112" x2="588" y2="112" class="arrow" marker-end="url(#fa)"/>
+      <text x="524" y="104" class="tm" text-anchor="middle">GET · a cada 30 min</text>
+      <line x1="588" y1="140" x2="462" y2="140" class="arrow" marker-end="url(#fa)"/>
+      <text x="524" y="156" class="tm" text-anchor="middle">chuva, temp., umid. do ar</text>
+
+      <rect x="590" y="232" width="180" height="64" rx="6" class="node"/>
+      <text x="680" y="258" class="tb" text-anchor="middle" style="font-size:12px">Servidor + banco</text>
+      <text x="680" y="276" class="tm" text-anchor="middle">API própria, MQTT ou Firebase</text>
+      <polyline points="460,190 530,190 530,252 588,252" class="arrow" marker-end="url(#fa)"/>
+      <text x="538" y="222" class="tm">POST JSON · 60 s</text>
+      <polyline points="590,282 420,282 420,212" class="arrow dash" marker-end="url(#fb)"/>
+      <text x="430" y="300" class="tm" style="fill:var(--accent)">novo limiar · regar agora</text>
+
+      <rect x="860" y="232" width="170" height="64" rx="6" class="node"/>
+      <text x="945" y="258" class="tb" text-anchor="middle" style="font-size:12px">Dashboard + IA</text>
+      <text x="945" y="276" class="tm" text-anchor="middle">gráficos, alertas, previsão</text>
+      <line x1="770" y1="250" x2="858" y2="250" class="arrow" marker-end="url(#fa)"/>
+      <text x="814" y="242" class="tm" text-anchor="middle">histórico</text>
+      <line x1="860" y1="280" x2="772" y2="280" class="arrow dash" marker-end="url(#fb)"/>
+      <text x="816" y="296" class="tm" text-anchor="middle" style="fill:var(--accent)">ajustes da IA</text>
+    </svg>
+    </div>
+    <figcaption>O ESP32 consulta o clima por conta própria, então a irrigação continua funcionando mesmo com o dashboard fora do ar. O servidor guarda o histórico; a IA cruza umidade do solo, chuva prevista e tempo de bomba ligada e devolve ao ESP32 um limiar ajustado (linhas tracejadas).</figcaption>
+  </figure>
+
+  <h3>Lógica de decisão no ESP32</h3>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Situação</th><th>Ação</th><th>LEDs</th></tr></thead>
+    <tbody>
+      <tr><td>Umidade ≥ limiar</td><td>Não rega</td><td>Verde aceso</td></tr>
+      <tr><td>Umidade &lt; limiar e chuva prevista (≥ 70% ou ≥ 2 mm nas próximas 6 h)</td><td>Adia a rega e reavalia em 30 min</td><td>Vermelho aceso</td></tr>
+      <tr><td>Umidade &lt; limiar e sem chuva prevista</td><td>Rega em pulsos de 5 s, espera 60 s e relê. Máximo de 30 s por ciclo</td><td>Vermelho + amarelo</td></tr>
+      <tr><td>Wi-Fi ou API indisponível</td><td>Decide só pelo sensor</td><td>Azul da placa piscando (aceso fixo quando tudo OK)</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="cols">
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <span class="kicker">Firmware · pinos conforme o desenho (Arduino-ESP32 3.x)</span>
+<pre>// Entradas
+const int PIN_SOLO     = 34; // ADC1, fio amarelo do sensor
+// Saídas
+const int PIN_BOMBA    = 23; // gate do 55N06 (via R4)
+const int LED_VERDE    = 25; // solo úmido
+const int LED_VERMELHO = 26; // solo seco
+const int LED_AMARELO  = 27; // bomba ligada
+const int LED_WIFI     = 2;  // LED azul da placa
+
+// PWM da bomba: 5 V x 60% ≈ 3 V médios
+const int PWM_FREQ   = 20000; // 20 kHz, sem chiado
+const int PWM_BITS   = 8;     // 0–255
+const int DUTY_BOMBA = 153;   // 60%; ajuste entre 128 e 180
+
+// Calibração (meça o seu sensor)
+const int RAW_SECO    = 3000; // haste no ar
+const int RAW_MOLHADO = 1300; // haste na água
+const int LIMIAR_SECO = 35;   // % de umidade
+
+void setup() {
+  ledcAttach(PIN_BOMBA, PWM_FREQ, PWM_BITS);
+  ledcWrite(PIN_BOMBA, 0);                 // bomba desligada
+  for (int p : {LED_VERDE, LED_VERMELHO, LED_AMARELO, LED_WIFI})
+    pinMode(p, OUTPUT);
+  analogSetPinAttenuation(PIN_SOLO, ADC_11db); // 0–3,3 V
+}
+
+void bomba(bool ligar) {
+  if (ligar) {                             // partida suave
+    for (int d = 60; d &lt;= DUTY_BOMBA; d += 10) { ledcWrite(PIN_BOMBA, d); delay(30); }
+  } else {
+    ledcWrite(PIN_BOMBA, 0);
+  }
+  digitalWrite(LED_AMARELO, ligar);
+}
+
+int umidadePct() {
+  int raw = analogRead(PIN_SOLO);          // maior = mais seco
+  return constrain(map(raw, RAW_SECO, RAW_MOLHADO, 0, 100), 0, 100);
+}</pre>
+      <p class="lead" style="font-size:13px">Na versão 2.x do pacote ESP32 troque <code>ledcAttach</code> por <code>ledcSetup(0, PWM_FREQ, PWM_BITS); ledcAttachPin(PIN_BOMBA, 0);</code> e use <code>ledcWrite(0, …)</code>.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+      <span class="kicker">Consulta à API de clima (troque lat/long)</span>
+<pre>GET https://api.open-meteo.com/v1/forecast
+  ?latitude=-23.55&amp;longitude=-46.63
+  &amp;current=temperature_2m,relative_humidity_2m
+  &amp;hourly=precipitation_probability,precipitation
+  &amp;forecast_hours=6
+  &amp;timezone=America%2FSao_Paulo</pre>
+      <span class="kicker">Leitura enviada ao servidor</span>
+<pre>{
+  "dispositivo": "irrigacao-01",
+  "umidade_solo_pct": 34,
+  "umidade_raw": 2410,
+  "bomba_ligada": false,
+  "duty_bomba": 153,
+  "temp_ar_c": 27.4,
+  "umid_ar_pct": 61,
+  "chuva_prob_6h_pct": 20,
+  "chuva_mm_6h": 0.0
+}</pre>
+    </div>
+  </div>
+</section>
+
+</div>
